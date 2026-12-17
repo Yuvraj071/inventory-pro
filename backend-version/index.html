@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InventoryPro</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; background: #f4f6fb; }
+  nav { background: #1b2540; padding: 14px; }
+  nav button { margin-right: 6px; }
+  section { display: none; max-width: 850px; margin: 20px auto; background: #fff; padding: 20px; }
+  input, select, button { padding: 8px; margin: 4px 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+  .low { color: red; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<nav id="menu" style="display:none">
+  <button onclick="show('products')">Products</button>
+  <button onclick="show('categories')">Categories</button>
+  <button onclick="show('suppliers')">Suppliers</button>
+  <button onclick="show('report')">Stock Report</button>
+  <button onclick="logout()">Logout</button>
+</nav>
+
+<section id="login" style="display:block">
+  <h2>InventoryPro Login</h2>
+  <form onsubmit="login(event)">
+    <input id="email" type="email" placeholder="Email" required><br>
+    <input id="password" type="password" placeholder="Password" required><br>
+    <button>Sign in</button>
+  </form>
+</section>
+
+<section id="products">
+  <h2>Products</h2>
+  <form onsubmit="saveProduct(event)">
+    <input id="name" placeholder="Product name" required>
+    <input id="sku" placeholder="SKU" required>
+    <select id="category"></select>
+    <select id="supplier"></select>
+    <input id="qty" type="number" min="0" placeholder="Quantity" required>
+    <input id="price" type="number" min="0" step="0.01" placeholder="Price" required>
+    <button id="saveBtn">Add product</button>
+  </form>
+  <input id="search" placeholder="Search product" oninput="render()">
+  <table>
+    <thead><tr><th>Name</th><th>SKU</th><th>Category</th><th>Supplier</th><th>Qty</th><th>Price</th><th>Action</th></tr></thead>
+    <tbody id="productRows"></tbody>
+  </table>
+</section>
+
+<section id="categories">
+  <h2>Categories</h2>
+  <table>
+    <thead><tr><th>Name</th><th>Description</th></tr></thead>
+    <tbody id="categoryRows"></tbody>
+  </table>
+</section>
+
+<section id="suppliers">
+  <h2>Suppliers</h2>
+  <table>
+    <thead><tr><th>Name</th><th>Email</th><th>Phone</th></tr></thead>
+    <tbody id="supplierRows"></tbody>
+  </table>
+</section>
+
+<section id="report">
+  <h2>Stock Summary Report</h2>
+  <table>
+    <thead><tr><th>Category</th><th>Product types</th><th>Units</th><th>Stock value (Rs.)</th></tr></thead>
+    <tbody id="reportRows"></tbody>
+  </table>
+  <button onclick="window.print()">Print</button>
+</section>
+
+<script>
+let db = { products: [], categories: [], suppliers: [], report: [] };
+let editId = null;
+const $ = id => document.getElementById(id);
+
+async function api(url, method = "GET", body) {
+  const res = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const out = await res.json();
+  if (!res.ok) { alert(out.error); throw new Error(out.error); }
+  return out;
+}
+function show(id) {
+  document.querySelectorAll("section").forEach(s => s.style.display = "none");
+  $(id).style.display = "block";
+}
+async function load() {
+  db = await api("/api/data");
+  fill("category", db.categories);
+  fill("supplier", db.suppliers);
+  render();
+}
+function fill(id, list) {
+  $(id).innerHTML = "";
+  list.forEach(x => $(id).add(new Option(x.name, x.id)));
+}
+async function login(e) {
+  e.preventDefault();
+  await api("/api/login", "POST", { email: $("email").value, password: $("password").value });
+  await load();
+  $("menu").style.display = "block";
+  show("products");
+}
+async function logout() {
+  await api("/api/logout", "POST");
+  location.reload();
+}
+async function saveProduct(e) {
+  e.preventDefault();
+  const form = e.target;
+  const p = { name: $("name").value, sku: $("sku").value,
+              category_id: $("category").value, supplier_id: $("supplier").value,
+              quantity: $("qty").value, price: $("price").value };
+  if (editId === null) await api("/api/products", "POST", p);
+  else await api("/api/products/" + editId, "PUT", p);
+  alert(editId === null ? "Product added" : "Product updated");
+  resetForm(form);
+  await load();
+}
+function resetForm(form) {
+  editId = null;
+  $("saveBtn").textContent = "Add product";
+  form.reset();
+}
+function editProduct(p) {
+  $("name").value = p.name;
+  $("sku").value = p.sku;
+  $("category").value = p.category_id;
+  $("supplier").value = p.supplier_id;
+  $("qty").value = p.quantity;
+  $("price").value = p.price;
+  editId = p.id;
+  $("saveBtn").textContent = "Update product";
+}
+async function deleteProduct(id) {
+  if (!confirm("Delete this product?")) return;
+  await api("/api/products/" + id, "DELETE");
+  resetForm(document.querySelector("#products form"));
+  await load();
+}
+function addRow(body, values) {
+  const row = $(body).insertRow();
+  values.forEach(v => row.insertCell().textContent = v);
+  return row;
+}
+function button(text, action) {
+  const b = document.createElement("button");
+  b.textContent = text;
+  b.onclick = action;
+  return b;
+}
+function render() {
+  const word = $("search").value.toLowerCase();
+  ["productRows", "categoryRows", "supplierRows", "reportRows"].forEach(id => $(id).innerHTML = "");
+  db.products.filter(p => p.name.toLowerCase().includes(word)).forEach(p => {
+    const row = addRow("productRows", [p.name, p.sku, p.category, p.supplier, p.quantity, p.price]);
+    if (p.quantity < 10) row.cells[4].className = "low";
+    row.insertCell().append(button("Edit", () => editProduct(p)), " ", button("Delete", () => deleteProduct(p.id)));
+  });
+  db.categories.forEach(c => addRow("categoryRows", [c.name, c.description]));
+  db.suppliers.forEach(x => addRow("supplierRows", [x.name, x.email, x.phone]));
+  db.report.forEach(r => addRow("reportRows", [r.category, r.types, r.units, r.value]));
+}
+</script>
+</body>
+</html>
