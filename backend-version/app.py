@@ -1,10 +1,10 @@
 from flask import Flask, request, jsonify, session, redirect
 import mysql.connector
-
 DB = {
     "host": "localhost",
+    "port": 3307,
     "user": "root",
-        "password": "YOUR_MYSQL_PASSWORD",   # <-- apna MySQL password likho
+    "password": "Yuvraj123",
     "database": "inventorypro",
 }
 
