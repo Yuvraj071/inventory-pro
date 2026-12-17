@@ -4,7 +4,7 @@ import mysql.connector
 DB = {
     "host": "localhost",
     "user": "root",
-    "password": "143143",   # <-- apna MySQL password likho
+    "password": "142142",   # <-- apna MySQL password likho
     "database": "inventorypro",
 }
 
