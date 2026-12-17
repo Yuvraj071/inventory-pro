@@ -4,7 +4,7 @@ DB = {
     "host": "localhost",
     "port": 3307,
     "user": "root",
-    "password": "Yuvraj123",
+    "password": "YOUR_MYSQL_PASSWORD",
     "database": "inventorypro",
 }
 
